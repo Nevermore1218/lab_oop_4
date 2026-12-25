@@ -1,5 +1,3 @@
-
-
 import argparse
 import os
 from datetime import date
@@ -14,7 +12,7 @@ CONFIG_ERROR_EXIT_CODE = 2
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Запуск бота расписания ЛЭТИ.")
     parser.add_argument("--console", action="store_true", help="вводить команды в терминале")
     args = parser.parse_args()
     try:

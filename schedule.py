@@ -1,5 +1,3 @@
-"""Двухнедельное расписание занятий СПбГЭТУ «ЛЭТИ»."""
-
 import json
 from calendar import MONDAY, SUNDAY
 from dataclasses import dataclass
@@ -22,7 +20,7 @@ CYCLE_DAYS = DAYS_PER_WEEK * len(WEEK_CYCLE)
 
 
 class ScheduleError(Exception):
-    """Сообщение об ошибке, которое можно показать пользователю."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -61,7 +59,6 @@ class Timetable:
                       key=lambda lesson: lesson.start)
 
     def nearest(self, now: datetime, calendar):
-        # Включаем тот же день через две недели после последней пары сегодня.
         for offset in range(CYCLE_DAYS + 1):
             day = now.date() + timedelta(days=offset)
             upcoming = [lesson for lesson in self.day(day.weekday(), calendar.week(day))

@@ -1,5 +1,3 @@
-"""Получение сообщений Telegram методом long polling."""
-
 import json
 import logging
 from http import HTTPStatus

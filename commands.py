@@ -1,5 +1,3 @@
-"""Команды бота, общие для Telegram и консоли."""
-
 import re
 from calendar import SUNDAY
 from datetime import datetime, timedelta, timezone
