@@ -1,4 +1,4 @@
-"""Запуск бота расписания ЛЭТИ."""
+
 
 import argparse
 import os
