@@ -1,11 +1,24 @@
 """Двухнедельное расписание занятий СПбГЭТУ «ЛЭТИ»."""
 
 import json
+from calendar import MONDAY, SUNDAY
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from http.client import HTTPException
 from urllib.parse import urlencode
 from urllib.request import urlopen
+
+
+LETI_API_BASE_URL = "https://digital.etu.ru/api/mobile"
+LETI_SCHEDULE_URL = f"{LETI_API_BASE_URL}/schedule"
+LETI_TIMEOUT_SECONDS = 12
+
+ODD_WEEK = 1
+EVEN_WEEK = 2
+BOTH_WEEKS = 3
+WEEK_CYCLE = (ODD_WEEK, EVEN_WEEK)
+DAYS_PER_WEEK = 7
+CYCLE_DAYS = DAYS_PER_WEEK * len(WEEK_CYCLE)
 
 
 class ScheduleError(Exception):
@@ -24,7 +37,7 @@ class Lesson:
     @classmethod
     def from_api(cls, weekday, row):
         week = int(row["week"])
-        if week not in (1, 2, 3) or not 0 <= weekday <= 6:
+        if week not in (*WEEK_CYCLE, BOTH_WEEKS) or not MONDAY <= weekday <= SUNDAY:
             raise ValueError("Некорректный день или неделя")
         room = row.get("room")
         details = (row.get("subjectType"), f"ауд. {room}" if room else "",
@@ -44,12 +57,12 @@ class Timetable:
 
     def day(self, weekday, week):
         return sorted((lesson for lesson in self.lessons
-                       if lesson.weekday == weekday and lesson.week in (week, 3)),
+                       if lesson.weekday == weekday and lesson.week in (week, BOTH_WEEKS)),
                       key=lambda lesson: lesson.start)
 
     def nearest(self, now: datetime, calendar):
         # Включаем тот же день через две недели после последней пары сегодня.
-        for offset in range(15):
+        for offset in range(CYCLE_DAYS + 1):
             day = now.date() + timedelta(days=offset)
             upcoming = [lesson for lesson in self.day(day.weekday(), calendar.week(day))
                         if offset or lesson.start >= now.time()]
@@ -64,16 +77,15 @@ class AcademicCalendar:
 
     def week(self, day):
         monday = self.odd_week_date - timedelta(days=self.odd_week_date.weekday())
-        return (day - monday).days // 7 % 2 + 1
+        weeks_elapsed = (day - monday).days // DAYS_PER_WEEK
+        return WEEK_CYCLE[weeks_elapsed % len(WEEK_CYCLE)]
 
 
 class LetiAPI:
-    endpoint = "https://digital.etu.ru/api/mobile/schedule"
-
     def schedule(self, group):
-        url = self.endpoint + "?" + urlencode({"groupNumber": group})
+        url = LETI_SCHEDULE_URL + "?" + urlencode({"groupNumber": group})
         try:
-            with urlopen(url, timeout=12) as response:
+            with urlopen(url, timeout=LETI_TIMEOUT_SECONDS) as response:
                 data = json.load(response)
             if not isinstance(data, dict):
                 raise ValueError("Ожидался объект")

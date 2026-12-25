@@ -1,15 +1,25 @@
 """Команды бота, общие для Telegram и консоли."""
 
 import re
+from calendar import SUNDAY
 from datetime import datetime, timedelta, timezone
 
-from schedule import AcademicCalendar, LetiAPI, ScheduleError
+from schedule import EVEN_WEEK, ODD_WEEK, AcademicCalendar, LetiAPI, ScheduleError
 
-MOSCOW = timezone(timedelta(hours=3))
+MOSCOW_UTC_OFFSET_HOURS = 3
+MOSCOW = timezone(timedelta(hours=MOSCOW_UTC_OFFSET_HOURS))
+ONE_DAY = timedelta(days=1)
+MAX_GROUP_LENGTH = 32
+GROUP_PATTERN = re.compile(r"[0-9][\w/-]*")
+WEEK_AND_GROUP = ("НЕДЕЛЯ", "ГРУППА")
+GROUP_ONLY = ("ГРУППА",)
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 DAY_NAMES = ("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
-WEEKS = {"1": 1, "odd": 1, "нечетная": 1, "2": 2, "even": 2, "четная": 2}
-WEEK_NAMES = {1: "нечётная", 2: "чётная"}
+WEEKS = {
+    str(ODD_WEEK): ODD_WEEK, "odd": ODD_WEEK, "нечетная": ODD_WEEK,
+    str(EVEN_WEEK): EVEN_WEEK, "even": EVEN_WEEK, "четная": EVEN_WEEK,
+}
+WEEK_NAMES = {ODD_WEEK: "нечётная", EVEN_WEEK: "чётная"}
 HELP = """Расписание ЛЭТИ. Подставьте свой номер группы в команду.
 
 /near_lesson 4111 — ближайшая пара
@@ -39,11 +49,12 @@ class ScheduleBot:
         if command not in (*DAYS, "all", "tomorrow", "near_lesson"):
             return "Неизвестная команда. Список команд — /help."
         explicit_week = command in (*DAYS, "all")
-        if len(words) != (3 if explicit_week else 2):
-            arguments = "НЕДЕЛЯ ГРУППА" if explicit_week else "ГРУППА"
+        parameters = WEEK_AND_GROUP if explicit_week else GROUP_ONLY
+        if len(words[1:]) != len(parameters):
+            arguments = " ".join(parameters)
             return f"Формат команды: /{command} {arguments}. Примеры — /help."
         group = words[-1]
-        if not re.fullmatch(r"[0-9][\w/-]{0,31}", group):
+        if len(group) > MAX_GROUP_LENGTH or not GROUP_PATTERN.fullmatch(group):
             return "Введите номер группы, например 4111 или 3363/1."
         if explicit_week:
             week = WEEKS.get(words[1].lower().replace("ё", "е"))
@@ -55,16 +66,16 @@ class ScheduleBot:
             return str(error)
 
         if explicit_week:
-            days = range(7) if command == "all" else [DAYS.index(command)]
+            days = range(len(DAYS)) if command == "all" else [DAYS.index(command)]
             heading = f"Группа {group} · {WEEK_NAMES[week]} неделя"
             sections = [format_day(DAY_NAMES[d], schedule.day(d, week)) for d in days]
             return "\n\n".join([heading, *sections])
 
         now = now.astimezone(MOSCOW) if now else datetime.now(MOSCOW)
         if command == "tomorrow":
-            day = now.date() + timedelta(days=1)
-            if day.weekday() == 6:
-                day += timedelta(days=1)
+            day = now.date() + ONE_DAY
+            if day.weekday() == SUNDAY:
+                day += ONE_DAY
             lessons = schedule.day(day.weekday(), self.calendar.week(day))
         else:
             result = schedule.nearest(now, self.calendar)
